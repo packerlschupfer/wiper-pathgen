@@ -5,7 +5,7 @@ import { PadKeys } from '@/WiperTool/domain/pads';
 import type { PrinterKey } from '@/WiperTool/domain/printers';
 import { createLocalStorageStore } from '@/WiperTool/lib/createLocalStorageStore';
 
-const SETTINGS_VERSION = 'v1';
+const SETTINGS_VERSION = 'v2';
 
 type SettingsState = {
   plungeDepth: number | undefined;
@@ -21,7 +21,7 @@ export function createSettingsStore() {
     feedRate: 10000,
     zLift: 4000,
     printer: defaultPrinterKey,
-    padType: PadKeys.BambuLabA1,
+    padType: PadKeys.PrusaCoreOne,
   };
 
   const [state, set] = createLocalStorageStore<SettingsState>(`app-settings-${SETTINGS_VERSION}`, initialState);

@@ -3,6 +3,7 @@ import { twc } from '@/styles';
 import { analyticsHwSetupGitHubIssues, analyticsHwSetupGitHubPullRequests } from '@/WiperTool/lib/analytics';
 import { useSteps } from '@/WiperTool/providers/AppModelProvider';
 import { StepKeys } from '@/WiperTool/ui/steps';
+import { PadPicker } from './PadPicker';
 import { PrinterPicker } from './PrinterPicker/PrinterPicker';
 
 const Notice = twc(
@@ -28,6 +29,7 @@ export function HardwareSetupSection() {
       <SectionColumns>
         <SectionColumn>
           <PrinterPicker />
+          <PadPicker />
           <Notice>
             Is your printer not supported yet? Check out open{' '}
             <Link
