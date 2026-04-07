@@ -111,7 +111,9 @@ export function createNozzleSimulation({
     lastFrameTimestamp = timestamp;
 
     // feedRate is mm/min; dividing by 60 yields mm/s which equals microns/ms
-    const micronsPerMs = feedRate / 60;
+    // Slow-motion factor for visual inspection (1 = real time, 5 = 5× slower)
+    const SIMULATION_SLOWDOWN = 5;
+    const micronsPerMs = feedRate / 60 / SIMULATION_SLOWDOWN;
     simulatedDistance += deltaMs * micronsPerMs;
 
     if (simulatedDistance >= totalPathLength) {
