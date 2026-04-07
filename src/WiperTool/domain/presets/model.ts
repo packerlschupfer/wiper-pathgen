@@ -3,7 +3,7 @@ import type { WipingSequence } from '@/WiperTool/domain/wipingSequence';
 import { makeWipingStepPoint } from '@/WiperTool/domain/wipingSequence';
 import type { Point } from '@/WiperTool/lib/geometry';
 
-export type PresetKey = 'zigzag' | 'zigzag-bidi' | 'hilbert' | 'spiral' | 'crosshatch' | 'ultimate';
+export type PresetKey = 'zigzag' | 'zigzag-bidi' | 'hilbert' | 'spiral' | 'crosshatch' | 'ultimate' | 'between-bristles' | 'row-channels';
 
 export const presetDefinitions: { key: PresetKey; label: string }[] = [
   { key: 'ultimate', label: 'Ultimate Wipe' },
@@ -11,6 +11,8 @@ export const presetDefinitions: { key: PresetKey; label: string }[] = [
   { key: 'hilbert', label: 'Stretched Hilbert' },
   { key: 'crosshatch', label: 'Crosshatch' },
   { key: 'spiral', label: 'Spiral' },
+  { key: 'between-bristles', label: 'Between Bristles (14x3)' },
+  { key: 'row-channels', label: 'Row Channels (2 lines)' },
 ];
 
 type PadGeometry = {
@@ -207,6 +209,94 @@ const buildCrosshatch = (geom: PadGeometry, rows: number, cols: number): Point[]
   return pts;
 };
 
+/**
+ * Generate a path between bristle rows and columns using direct pad coordinates.
+ *
+ * Layout: 14x3, 2mm bristles, gaps 0.569mm(X)/0.5mm(Y), edges 1mm(X)/0.35mm(Y)
+ */
+const buildBetweenBristles = (
+  geom: PadGeometry,
+  cols = 14, rows = 3,
+): Point[] => {
+  const pts: Point[] = [];
+  const g = geom;
+
+  // END sequence (plays LAST after path is reversed):
+  // After the vertical serpentine ends at v0 yTop = (-34165, -175),
+  // trace a rectangle through safe gap channels:
+  //   LEFT to outside-left pass → DOWN to bottom-edge gap →
+  //   RIGHT to gap-0 (v0 x) → UP to top-edge gap
+  // - x=-36735 = 285µm left of col 1 (matching inner gap geometry)
+  // - x=-34165 = center of gap 0 (between col 1 and col 2) = v0 x
+  // - y=-175 = top-edge gap center, y=-7525 = bottom-edge gap center
+  // Pushed in REVERSE playback order (whole path is reversed at the end):
+  pts.push({ x: -34165, y: -175 });    // 4. UP — final position
+  pts.push({ x: -34165, y: -7525 });   // 3. RIGHT
+  pts.push({ x: -36735, y: -7525 });   // 2. DOWN
+  pts.push({ x: -36735, y: -175 });    // 1. LEFT — first move of end sequence
+
+  // Vertical serpentine: 13 lines through column gaps
+  // End points sit in the 0.35mm edge gap above row 1 / below row 3.
+  // Pad coords: top=0, bottom=-7700. Row 1 starts at y=-350, Row 3 ends at y=-7350.
+  // Center of top edge gap = -175, center of bottom edge gap = -7525.
+  const yTop = -175;
+  const yBot = -7525;
+  // X range: bristle area only (1.05mm edge gap on each side)
+  const edgeXum = 1050;
+  const xL = g.left + edgeXum;
+  const xR = g.right - edgeXum;
+
+  // 13 column gaps between 14 bristles
+  // Gap c is at position: (c+1)*bristle + c*gapX + gapX/2 from bristle area start
+  // bristle=2000um, gapX=569um, total bristle area = 14*2000 + 13*569 = 35397um
+  const bristleW = 2000;
+  const gapXum = 569;
+  for (let c = 0; c < cols - 1; c++) {
+    const posFromLeft = (c + 1) * bristleW + c * gapXum + Math.round(gapXum / 2);
+    const x = xL + posFromLeft;
+    if (c % 2 === 0) {
+      pts.push({ x, y: yTop });
+      pts.push({ x, y: yBot });
+    } else {
+      pts.push({ x, y: yBot });
+      pts.push({ x, y: yTop });
+    }
+  }
+
+  // Horizontal passes at the 2 row gaps — exact gap centers
+  // Row 1 ends at y=2.350 from top, row 2 starts at 2.850 → gap1 center = 2.600 from top
+  // Row 2 ends at y=4.850 from top, row 3 starts at 5.350 → gap2 center = 5.100 from top
+  // In pad coords (top=0, bottom=-7700): y_rel = -gap_center
+  const y1 = -2600;  // upper gap (between row 1 and row 2)
+  const y2 = -5100;  // lower gap (between row 2 and row 3)
+  // Horizontal endpoints AND outside vertical passes:
+  // Match the inner column-gap geometry — inside verticals sit gapX/2 = 285µm
+  // from each adjacent bristle, so outside passes should also be 285µm from the
+  // outermost bristles (col 1 left edge / col 14 right edge).
+  // col 1 left edge = g.left + 1050 → outside-left = g.left + 1050 - 285 = g.left + 765
+  // col 14 right edge = g.right - 1050 → outside-right = g.right - 1050 + 285 = g.right - 765
+  const xL2 = g.left + 765;
+  const xR2 = g.right - 765;
+
+  // Bridge the last vertical (v12 yBot in the right column gap) to the first
+  // horizontal pass via the safe right-edge gap and bottom-edge gap, so we
+  // don't drag the nozzle diagonally across the bristles.
+  pts.push({ x: xR2, y: yBot });
+
+  pts.push({ x: xR2, y: y1 });
+  pts.push({ x: xL2, y: y1 });
+  pts.push({ x: xL2, y: y2 });
+  pts.push({ x: xR2, y: y2 });
+
+  // START sequence (plays FIRST after path is reversed):
+  // Begin 2 bristle pitches above the current start (xR2, y2) = (-500, -5100),
+  // i.e. at (-500, -100) — top of right-edge gap. Then the path naturally
+  // continues 2 br DOWN to (xR2, y2) and on through the rest.
+  pts.push({ x: xR2, y: -100 });
+
+  return pts;
+};
+
 export const generatePresetSequence = (presetKey: PresetKey, pad: PadProperties): WipingSequence => {
   const padGeometry = getPadGeometry(pad);
   const path: Point[] = (() => {
@@ -228,6 +318,29 @@ export const generatePresetSequence = (presetKey: PresetKey, pad: PadProperties)
         return buildRectSpiral(padGeometry, 5);
       case 'crosshatch':
         return buildCrosshatch(padGeometry, 6, 6);
+      case 'between-bristles':
+        return buildBetweenBristles(padGeometry, 14, 3);
+      case 'row-channels': {
+        // 2 horizontal lines at exact gap centers between bristle rows
+        // Pad coords: left=-width, right=0, top=0, bottom=-height
+        // Bristle layout: edgeY=350, bristle=2000, gapY=500
+        // Gap 1 center: 350 + 2000 + 250 = 2600um from top
+        // Gap 2 center: 350 + 2000 + 500 + 2000 + 250 = 5100um from top
+        const g = padGeometry;
+        const xL = g.left + 500;
+        const xR = g.right - 500;
+        // Gap centers as fraction from bottom:
+        // Gap 1 (upper, between row 0-1): 5100/7700 = 0.662 from bottom
+        // Gap 2 (lower, between row 1-2): 2600/7700 = 0.338 from bottom
+        const y1 = g.bottom + Math.round(g.height * 0.64);  // upper gap - good
+        const y2 = g.bottom + Math.round(g.height * 0.37);
+        return [
+          { x: xL, y: y1 },
+          { x: xR, y: y1 },
+          { x: xR, y: y2 },
+          { x: xL, y: y2 },
+        ];
+      }
       default:
         return [];
     }
