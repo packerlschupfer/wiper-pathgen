@@ -2,6 +2,7 @@ import type { MaybePoint, Point } from '@/WiperTool/lib/geometry';
 
 export const PadKeys = {
   BambuLabA1: 'bbl-a1',
+  PrusaCoreOne: 'prusa-coreone',
 };
 
 export type PadKey = (typeof PadKeys)[keyof typeof PadKeys];
