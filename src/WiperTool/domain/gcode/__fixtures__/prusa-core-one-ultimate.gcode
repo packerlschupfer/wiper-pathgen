@@ -2,6 +2,8 @@
 ; Start Prusa CORE One/+ nozzle wiping sequence
 ; REF: X77.50 Y-11.00 Z2.00
 ; GEN: 2025-01-02 03:04:05 UTC
+M862.3 P "COREONE" ; printer model check
+M862.6 P"Input Shaper" ; FW feature check
 G0 X65.670 Y-14.405 Z1.50 F5000
 G0 X65.670 Y-12.245 Z1.50 F5000
 G0 X60.675 Y-12.245 Z1.50 F5000

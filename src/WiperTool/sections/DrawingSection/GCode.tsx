@@ -91,6 +91,7 @@ export function GCode() {
 
     const gCode = generateWipingSequenceGCode({
       printerName: selectedPrinter().name,
+      printerId: selectedPrinter().printerId,
       printerOriginalCleaningGcode: selectedPrinter().originalCleaningGCode,
       padRef: {
         x,

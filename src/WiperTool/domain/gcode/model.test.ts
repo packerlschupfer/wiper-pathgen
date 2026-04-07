@@ -13,6 +13,7 @@ describe('gcode generation', () => {
   it('returns null when there are fewer than two points', () => {
     const gcode = generateWipingSequenceGCode({
       printerName: 'Test Printer',
+      printerId: 'TESTPRINTER',
       printerOriginalCleaningGcode: 'G29 P9 X208 Y-2.5 W32 H4',
       padRef: { x: 0, y: 0, z: 0 },
       wipingSequence: [makeWipingStepPoint({ x: 0, y: 0 })],
@@ -31,6 +32,7 @@ describe('gcode generation', () => {
 
     const gcode = generateWipingSequenceGCode({
       printerName: 'Test Printer',
+      printerId: 'TESTPRINTER',
       printerOriginalCleaningGcode: 'G29 P9 X208 Y-2.5 W32 H4',
       padRef: { x: 10000, y: 20000, z: 30000 },
       wipingSequence: [makeWipingStepPoint({ x: 0, y: 0 }), makeWipingStepPoint({ x: 1000, y: -2000 })],
@@ -49,6 +51,8 @@ describe('gcode generation', () => {
     expect(lines[1]).toBe('; Start Test Printer nozzle wiping sequence');
     expect(lines[2]).toBe('; REF: X10.00 Y20.00 Z30.00');
     expect(lines[3]).toBe('; GEN: 2025-01-02 03:04:05 UTC');
+    expect(lines).toContain('M862.3 P "TESTPRINTER" ; printer model check');
+    expect(lines).toContain('M862.6 P"Input Shaper" ; FW feature check');
     expect(lines).toContain('G0 X10.000 Y20.000 Z29.00 F5000');
     expect(lines).toContain('G0 X11.000 Y18.000 Z29.00 F5000');
     expect(lines).toContain('G0 Z31.00 F5000 ; z-lift');
@@ -81,7 +85,7 @@ describe('gcode generation', () => {
     expect(lines[0]).toBe('; NOZZLE WIPER G-CODE TEST');
     expect(lines).toContain('M17 ; enable steppers');
     expect(lines).toContain('M862.3 P "TESTPRINTER" ; printer model check');
-    expect(lines).toContain('M862.6 P"Input shaper" ; FW feature check');
+    expect(lines).toContain('M862.6 P"Input Shaper" ; FW feature check');
     expect(lines).toContain('G90 ; use absolute positioning');
     expect(lines).toContain('G28 ; home all without mesh bed level');
     expect(lines).toContain('G0 Z3.00 F10000 ; parking position z');
@@ -100,6 +104,7 @@ describe('gcode generation', () => {
 
     const gcode = generateWipingSequenceGCode({
       printerName: printer.name,
+      printerId: printer.printerId,
       printerOriginalCleaningGcode: printer.originalCleaningGCode,
       padRef: { x: 120000, y: 80000, z: 30000 },
       wipingSequence,
@@ -141,6 +146,7 @@ describe('gcode generation', () => {
 
     const gcode = generateWipingSequenceGCode({
       printerName: printer.name,
+      printerId: printer.printerId,
       printerOriginalCleaningGcode: printer.originalCleaningGCode,
       padRef: calibration,
       wipingSequence,

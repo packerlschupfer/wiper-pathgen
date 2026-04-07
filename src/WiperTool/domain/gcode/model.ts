@@ -21,12 +21,14 @@ type GenerateWipingSequenceGCodeOptions = {
 
 type GenerateHeaderGCodeOptions = {
   printerName: string;
+  printerId: string;
   printerOriginalCleaningGcode: string;
   padRef: Point3D;
 };
 
 function generateHeaderGCodeCommands({
   printerName,
+  printerId,
   printerOriginalCleaningGcode,
   padRef,
 }: GenerateHeaderGCodeOptions) {
@@ -37,6 +39,11 @@ function generateHeaderGCodeCommands({
       `REF: X${formatMicronsToMmString(padRef.x)} Y${formatMicronsToMmString(padRef.y)} Z${formatMicronsToMmString(padRef.z)}`,
     ),
     gCodeCommands.comment(`GEN: ${formatDateISO(new Date())}`),
+    // Compatibility headers — idempotent when slicer-emitted M862 already ran;
+    // required when this snippet is uploaded standalone (e.g. via PrusaLink)
+    // so the firmware doesn't pop the "not sliced for input shaping" dialog.
+    gCodeCommands.gCodeCompatibilityCheck(printerId),
+    gCodeCommands.firmwareFeatureCheck('Input Shaper'),
   ];
 }
 
@@ -77,6 +84,7 @@ function generateWipingSequenceGCodeCommands({
 
 export function generateWipingSequenceGCode({
   printerName,
+  printerId,
   printerOriginalCleaningGcode,
   padRef,
   wipingSequence,
@@ -92,6 +100,7 @@ export function generateWipingSequenceGCode({
   return [
     ...generateHeaderGCodeCommands({
       printerName,
+      printerId,
       printerOriginalCleaningGcode,
       padRef,
     }),
@@ -107,7 +116,6 @@ export function generateWipingSequenceGCode({
 }
 
 type GenerateTestGCodeOptions = {
-  printerId: string;
   printerParkingCoords: Point3D;
   printerMaxCoords: Point;
 };
@@ -140,8 +148,6 @@ export function generateTestGCode({
     ...[
       gCodeCommands.comment('NOZZLE WIPER G-CODE TEST'),
       gCodeCommands.enableSteppers(),
-      gCodeCommands.gCodeCompatibilityCheck(printerId),
-      gCodeCommands.firmwareFeatureCheck('Input shaper'),
       gCodeCommands.absolutePositioning(),
       gCodeCommands.autoHome(),
       gCodeCommands.linearMove({ z: parkingZ }, 10000, 'parking position z'),
@@ -149,6 +155,7 @@ export function generateTestGCode({
     ],
     ...generateHeaderGCodeCommands({
       printerName,
+      printerId,
       printerOriginalCleaningGcode,
       padRef,
     }),
